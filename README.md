@@ -232,4 +232,4 @@ Founder & Sole Developer, Lexify Health | Clinical Data Scientist
 
 ## License
 
-MIT License - see LICENSE for details.
+MIT License. See [LICENSE.txt](LICENSE.txt) for details.
