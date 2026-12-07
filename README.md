@@ -6,13 +6,15 @@ Statistical correctness benchmarks for the [RConsortium/pharma-skills](https://g
 
 *Results below are drawn from the public issue threads and were last checked November 17, 2026.*
 
-## What this is
+## The problem
 
-The pharma-skills project is an open-source collection of AI agent skills for pharmaceutical statisticians, built by the R Consortium and BBSW. Skills wrap trusted R packages, gsDesign, gsDesign2, lrstat, {admiral}/{admiralonco}, r2rtf, with curated guidance so an AI agent calls the correct idiomatic function instead of reimplementing clinical trial statistics from scratch.
+AI agents are starting to write clinical trial code: group-sequential designs, ADaM datasets, simulation reports. The dangerous failure is not an error message. It is clean, professional, numerically plausible output that is statistically wrong in a way a non-expert would never catch, such as an immunotherapy trial that is quietly underpowered by ~30%, or an ADaM dataset that silently drops unmatched records.
 
-This repo documents 15 benchmark test cases submitted as GitHub issues to the upstream project, each one a silent failure mode: a scenario where the skill produces clean, professional, numerically plausible output that is statistically or structurally wrong in a way a non-expert would not detect.
+The [pharma-skills](https://github.com/RConsortium/pharma-skills) project, built by the R Consortium and BBSW, gives AI agents curated "skills" that wrap trusted R packages (gsDesign, gsDesign2, lrstat, {admiral}/{admiralonco}, r2rtf) so they call the correct idiomatic function instead of reimplementing clinical trial statistics from scratch. Nobody had systematically tested whether those skills actually prevent silent failures.
 
-### Curation logic
+## What I built
+
+A set of 15 benchmark test cases, filed as GitHub issues to the upstream project, each one targeting a **silent failure mode**. A benchmark earns its place here only if:
 
 A benchmark earns its place here if it satisfies all three criteria:
 
@@ -22,21 +24,58 @@ A benchmark earns its place here if it satisfies all three criteria:
 
 These are harder to write than complexity benchmarks (co-primary endpoints, alpha recycling, multi-region timelines) because the failure is invisible in the formatted report. They require knowing specifically which R function the skill will call, what default behavior that function has, and exactly where the statistical error enters.
 
-## Contribution timeline
+For each benchmark, an agent with the skill and an agent without it are scored against the same rubric (A/B). On top of writing the benchmarks, I:
 
-| Date (2026) | What happened |
-|---|---|
-| Apr 19-20 | Wave 1 filed: five group-sequential-design benchmarks (#36–40) |
-| Jun 6-7 | Ran the admiral-bds / admiral-adae benchmarks on #147, #148 and #149 (issues authored by Jeff Dickinson) |
-| Jun 7-10 | Opened PR #152 from the pattern those runs exposed; merged Jun 10 after review |
-| Jun 16 | Waves 2 and 3 filed: ten benchmarks (#165–169, #171–175) |
-| Jun 24-25 | Opened infra issue #186; opened PR #187 (PPROTFL); merged Jun 25 |
-| Jun 29 | Cross-issue synthesis on the clinical-trial-ipd-sim feedback cluster (#183) |
-| Oct 15 | Latest scored runs on #166, #167 and #172 against the registered `admiral-adrs` skill |
-| Oct 20 | Speaker, R/Pharma 2026: "Benchmarking AI for Clinical Trial Design: Silent Failures in the RConsortium pharma-skills Skill" |
-| Oct 23 | Infra issue #186 closed as completed |
+- ran the A/B benchmark myself on three admiral issues (#147–149) and posted scored reruns on others' issues;
+- traced the failures back to the skill source and fixed two of them upstream (merged PRs [#152](https://github.com/RConsortium/pharma-skills/pull/152) and [#187](https://github.com/RConsortium/pharma-skills/pull/187));
+- presented the work at R/Pharma 2026: "Benchmarking AI for Clinical Trial Design: Silent Failures in the RConsortium pharma-skills Skill".
 
-## Results at a glance
+## Screenshots
+
+![With-skill vs without-skill scores for 14 benchmarks: the skill scored higher in 10 and lower in 4](docs/results-with-vs-without-skill.png)
+
+![PR #152 raised the with-skill score on #147 from 88.2% to 94.7% and on #149 from 94.4% to 98.9%](docs/pr152-before-after.png)
+
+## What broke + the fix
+
+### 1. The skill silently dropped records → PR #152
+
+**What broke:** In my own runs of #147 (ADVS) and #149 (ADLB), the skill-guided agent built the correct parameter lookup table, then called `derive_vars_merged()` instead of `derive_vars_merged_lookup()` to assign PARAMCD/PARAM/PARAMN. The non-lookup variant silently drops unmatched records, with no warning.
+
+**The fix:** Three reinforcements to `admiral/admiral-bds/SKILL.md` (Step 3 prose, Common BDS errors, output checklist). Reviewed by jeffreyad, merged June 10. Across 4 independent reruns, #147 went from 88.2% to 94.7% and #149 from 94.4% to 96.7%–98.9%.
+
+### 2. A population flag the skill appeared to support was never implemented → PR #187
+
+**What broke:** Benchmark #165 kept failing its PPROTFL (per-protocol flag) assertion. Reading the admiral-adsl SKILL.md source showed why: the PPROTFL guidance was dead, commented-out code referencing a placeholder variable that was never connected to any real data source.
+
+**The fix:** Implemented it with `derive_vars_merged()` + `filter_add` (an exclusion-flag pattern, distinct from SAFFL's inclusion-flag `derive_var_merged_exist_flag()`), a `stop()` guard separating "DV domain absent" from "DV present with zero major deviations", `mode = "first"` handling, and a `# REVIEW:` note on DVCAT vs DVSCAT. After a review round on SAS XPT 8-character variable names, it was merged June 25. The PPROTFL assertion went **Fail → Partial → Pass** across reruns.
+
+### 3. Repeat runs of the same benchmark disagreed → infra issue #186
+
+**What broke:** Repeat runs of the same oncology benchmark (#167) gave materially different results. Two runs showed the cause in reverse: in one, the skill-guided agent didn't have {admiralonco} and fell back to a manual base-{admiral} reimplementation; in the other, the unskilled agent installed the package from CRAN itself and used the full idiomatic function suite. The scores were measuring package availability, not the skill.
+
+**The fix:** I filed infra issue [#186](https://github.com/RConsortium/pharma-skills/issues/186) on the inconsistent {admiralonco} install in the benchmark runtime and proposed a SKILL.md addition: try installing the package before falling back to a manual implementation. From the July 3 run onward, both agents used {admiralonco}, and the issue was closed as completed on October 23, 2026.
+
+### 4. Some of my own benchmarks were wrong
+
+Across waves 2 and 3, several of my own benchmark assertions turned out to be miscalibrated rather than the skill being wrong, and I've tried to be transparent about that rather than only reporting wins:
+
+- **#165:** "PPROTFL count ≤ SAFFL count" is structurally false under the stated flag definitions (Placebo subjects can qualify for PPROTFL without qualifying for SAFFL); rescoped rather than treated as a skill failure.
+- **#166:** "nrow(adtte) == nrow(adsl)" failed for both agents because `derive_param_tte()` correctly excludes screen failures and subjects with incomplete treatment dates by design, not by error.
+- **#167:** the CBRESPFL "Y"/NA-only assertion was wrong; `derive_param_clinbenefit()`'s output is explicitly binary "Y"/"N" (the function is deprecated as of admiralonco 1.4.0 in favor of `admiral::derive_extreme_event()`), so both agents producing "N" was correct behavior. Planned rubric revision: split into 14a (BESTRSPFL, ANL01FL, CONFIRMED: Y/NA) and 14b (CBRESPFL: Y/N), and accept `derive_extreme_event()` as the preferred idiom. The Oct 15 run also shows three more assertions that conflict with {admiralonco}'s defaults: the exact AVAL numbering (the package's `aval_resp()` keeps the required order but numbers PD=5 and NE=6), the AVALC value set (`MISSING`, `NON-CR/NON-PD`), and BESTRSPFL (the package derives a BESTRESP parameter instead). Separately, the confirmed-vs-unconfirmed ORR comparison print (the benchmark's core sanity check) failed in the first three runs regardless of skill; the Oct 15 skill-guided run was the first to print both counts and add a `stopifnot()` check.
+- **#169:** the benchmark's own expected Bonferroni value (≈0.0083) was more conservative than necessary; both agents correctly produced a more statistically refined, less conservative, still-valid correlation-aware answer (≈0.0188).
+
+This pattern, repeatedly assuming 1:1 structural parity with ADSL where the actual admiral function has principled exclusion logic, is itself a useful finding about benchmark design, not just about the skill.
+
+### Still open: #171, where the skill scored lower
+
+Not every failure is fixed yet. On #171 (conditional power at an interim analysis), the skill-guided agent scored 59.6% vs 73.1% without the skill, because it used a calibrated hazard rate instead of the rate the benchmark specifies. Whether that is a skill error or a benchmark that needs revising is still under investigation; [details below](#171-when-the-skill-underperformed).
+
+---
+
+## Full results
+
+### At a glance
 
 Across the 15 benchmarks, 14 now have at least one scored run (#174 has none yet), with 40+ scored runs from five contributors. In each benchmark's **most recent** run:
 
@@ -149,22 +188,19 @@ The decisive difference was the central quantitative target: the skilled agent c
 
 Issue #165 → PR #187: reading the admiral-adsl SKILL.md source directly showed the PPROTFL guidance was never implemented, only a commented-out stub referencing a placeholder variable that was never connected to any real data source. One test-plan item on PR #187 remains open: the `stop()` guard has not been exercised, because the DS/DV domain has been present in pharmaversesdtm in every rerun.
 
-## Infrastructure issue (resolved)
+## Contribution timeline
 
-[#186](https://github.com/RConsortium/pharma-skills/issues/186): {admiralonco} was not consistently installed in the benchmark runtime, which produced materially different results across repeat runs of the same oncology benchmark (#167) depending on which agent happened to have the package available. **Closed as completed on October 23, 2026** by jeffreyad, after elong0527 asked whether it was still an issue.
-
-Two independent runs had confirmed the asymmetry in reverse: in the first run the skilled agent lacked {admiralonco} and fell back to manual base-{admiral} reimplementation; in the second run it was the unskilled agent that self-installed the package from CRAN and used the full idiomatic function suite. Proposed as a SKILL.md addition: attempt package installation before falling back to manual implementation when {admiralonco} is absent. From the Jul 3 run onward, both agents used {admiralonco}.
-
-## Methodology note: self-correcting benchmark design
-
-Across waves 2 and 3, several of my own benchmark assertions turned out to be miscalibrated rather than the skill being wrong, and I've tried to be transparent about that rather than only reporting wins:
-
-- **#165:** "PPROTFL count ≤ SAFFL count" is structurally false under the stated flag definitions (Placebo subjects can qualify for PPROTFL without qualifying for SAFFL); rescoped rather than treated as a skill failure.
-- **#166:** "nrow(adtte) == nrow(adsl)" failed for both agents because `derive_param_tte()` correctly excludes screen failures and subjects with incomplete treatment dates by design, not by error.
-- **#167:** the CBRESPFL "Y"/NA-only assertion was wrong; `derive_param_clinbenefit()`'s output is explicitly binary "Y"/"N" (the function is deprecated as of admiralonco 1.4.0 in favor of `admiral::derive_extreme_event()`), so both agents producing "N" was correct behavior. Planned rubric revision: split into 14a (BESTRSPFL, ANL01FL, CONFIRMED: Y/NA) and 14b (CBRESPFL: Y/N), and accept `derive_extreme_event()` as the preferred idiom. The Oct 15 run also shows three more assertions that conflict with {admiralonco}'s defaults: the exact AVAL numbering (the package's `aval_resp()` keeps the required order but numbers PD=5 and NE=6), the AVALC value set (`MISSING`, `NON-CR/NON-PD`), and BESTRSPFL (the package derives a BESTRESP parameter instead). Separately, the confirmed-vs-unconfirmed ORR comparison print (the benchmark's core sanity check) failed in the first three runs regardless of skill; the Oct 15 skill-guided run was the first to print both counts and add a `stopifnot()` check.
-- **#169:** the benchmark's own expected Bonferroni value (≈0.0083) was more conservative than necessary; both agents correctly produced a more statistically refined, less conservative, still-valid correlation-aware answer (≈0.0188).
-
-This pattern, repeatedly assuming 1:1 structural parity with ADSL where the actual admiral function has principled exclusion logic, is itself a useful finding about benchmark design, not just about the skill.
+| Date (2026) | What happened |
+|---|---|
+| Apr 19-20 | Wave 1 filed: five group-sequential-design benchmarks (#36–40) |
+| Jun 6-7 | Ran the admiral-bds / admiral-adae benchmarks on #147, #148 and #149 (issues authored by Jeff Dickinson) |
+| Jun 7-10 | Opened PR #152 from the pattern those runs exposed; merged Jun 10 after review |
+| Jun 16 | Waves 2 and 3 filed: ten benchmarks (#165–169, #171–175) |
+| Jun 24-25 | Opened infra issue #186; opened PR #187 (PPROTFL); merged Jun 25 |
+| Jun 29 | Cross-issue synthesis on the clinical-trial-ipd-sim feedback cluster (#183) |
+| Oct 15 | Latest scored runs on #166, #167 and #172 against the registered `admiral-adrs` skill |
+| Oct 20 | Speaker, R/Pharma 2026: "Benchmarking AI for Clinical Trial Design: Silent Failures in the RConsortium pharma-skills Skill" |
+| Oct 23 | Infra issue #186 closed as completed |
 
 ## Cross-project contributions
 
