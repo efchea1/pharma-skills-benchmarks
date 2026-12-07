@@ -232,4 +232,4 @@ Founder & Sole Developer, Lexify Health | Clinical Data Scientist
 
 ## License
 
-MIT License. See [LICENSE.txt](LICENSE.txt) for details.
+MIT License. See [LICENSE.txt]([LICENSE.txt](https://github.com/efchea1/pharma-skills-benchmarks/blob/main/LICENSE.txt)) for details.
