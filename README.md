@@ -26,7 +26,7 @@ These are harder to write than complexity benchmarks (co-primary endpoints, alph
 
 For each benchmark, an agent with the skill and an agent without it are scored against the same rubric (A/B). On top of writing the benchmarks, I:
 
-- ran the A/B benchmark myself on three admiral issues (#147–149) and posted scored reruns on others' issues;
+- ran the A/B benchmark myself on three admiral issues (#147-149) and posted scored reruns on others' issues;
 - traced the failures back to the skill source and fixed two of them upstream (merged PRs [#152](https://github.com/RConsortium/pharma-skills/pull/152) and [#187](https://github.com/RConsortium/pharma-skills/pull/187));
 - presented the work at R/Pharma 2026: "Benchmarking AI for Clinical Trial Design: Silent Failures in the RConsortium pharma-skills Skill".
 
@@ -42,7 +42,7 @@ For each benchmark, an agent with the skill and an agent without it are scored a
 
 **What broke:** In my own runs of #147 (ADVS) and #149 (ADLB), the skill-guided agent built the correct parameter lookup table, then called `derive_vars_merged()` instead of `derive_vars_merged_lookup()` to assign PARAMCD/PARAM/PARAMN. The non-lookup variant silently drops unmatched records, with no warning.
 
-**The fix:** Three reinforcements to `admiral/admiral-bds/SKILL.md` (Step 3 prose, Common BDS errors, output checklist). Reviewed by jeffreyad, merged June 10. Across 4 independent reruns, #147 went from 88.2% to 94.7% and #149 from 94.4% to 96.7%–98.9%.
+**The fix:** Three reinforcements to `admiral/admiral-bds/SKILL.md` (Step 3 prose, Common BDS errors, output checklist). Reviewed by jeffreyad, merged June 10. Across 4 independent reruns, #147 went from 88.2% to 94.7% and #149 from 94.4% to 96.7%-98.9%.
 
 ### 2. A population flag the skill appeared to support was never implemented → PR #187
 
@@ -117,13 +117,13 @@ Before authoring Wave 2, I ran the A/B benchmark myself on three admiral issues 
 |---|---|---|---|---|
 | #147 | admiral-bds (ADVS) | 88.2% (skill ec6bbe8) → 94.7% after PR #152 | 35.5% → 46.1% | BASETYPE detection for SYSBP/DIABP/PULSE was the key skill advantage; unskilled agent produced 8,207 duplicate keys |
 | #148 | admiral-adae (ADAE) | 93.8% (skill ccd2cd9) | 33.3% | Skill passed all 6 admiral idiom assertions (e.g. `derive_var_trtemfl()`); unskilled agent used `as.Date()` and manual `case_when()` |
-| #149 | admiral-bds (ADLB) | 94.4% (skill ec6bbe8) → 96.7%–98.9% in three reruns after PR #152 | 47.8% | Unskilled agent added unrequested DTYPE rows (85,209 vs 59,580 expected) and non-standard PARAMCD names (K→POTAS, LYM→LYMPH) |
+| #149 | admiral-bds (ADLB) | 94.4% (skill ec6bbe8) → 96.7%-98.9% in three reruns after PR #152 | 47.8% | Unskilled agent added unrequested DTYPE rows (85,209 vs 59,580 expected) and non-standard PARAMCD names (K→POTAS, LYM→LYMPH) |
 
 The repeated gap: in both #147 and #149 the skill-guided agent built the correct parameter lookup table but then called `derive_vars_merged()` instead of `derive_vars_merged_lookup()` for PARAMCD/PARAM/PARAMN assignment. A `flag_imputation = "date"` vs `"auto"` error seen in #147 had already been corrected by the #149 run.
 
 Open suggestion from the #149 follow-up: have the skill specify STUDYID+USUBJID+PARAMCD+AVISITN as the uniqueness key rather than leaving it to the agent.
 
-## Wave 2: admiral & clinical-trial-simulation expansion (Issues #165–169, June 2026)
+## Wave 2: admiral & clinical-trial-simulation expansion (Issues #165-169, June 2026)
 
 Motivated by Jeff Dickinson's pharmaverse blog post, "Why we still need {admiral} in an age of AI" (June 14, 2026), and Yilong Zhang's follow-up request for more benchmark data to support those findings.
 
@@ -149,7 +149,7 @@ Motivated by Jeff Dickinson's pharmaverse blog post, "Why we still need {admiral
 
 Issue #169 surfaced a recurring pattern worth naming: when a task scope-shifts outside the skill's standard workflow (here, into mvtnorm/correlation territory for platform trials), the skill's otherwise-reliable `# REVIEW:` QC-comment habit doesn't reliably persist. Both the skilled and unskilled agent missed all four required QC comments on this task, despite the skilled agent nailing them on in-scope GSD benchmarks.
 
-## Wave 3: interim analysis, PK, SSR, KM tables, non-inferiority (Issues #171–175, June 2026)
+## Wave 3: interim analysis, PK, SSR, KM tables, non-inferiority (Issues #171-175, June 2026)
 
 | Issue | Skill | Failure mode tested |
 |---|---|---|
@@ -174,8 +174,8 @@ Issue #169 surfaced a recurring pattern worth naming: when a task scope-shifts o
 | Metric | With Skill | Without Skill |
 |---|---|---|
 | Score | 59.6% | 73.1% |
-| Cond. power @ HR=0.72 (target 52–60%) | 74.6% ❌ | 57.7% ✅ |
-| Cond. power @ HR=0.81 (target 20–30%) | 45.6% ❌ | 28.2% ✅ |
+| Cond. power @ HR=0.72 (target 52-60%) | 74.6% ❌ | 57.7% ✅ |
+| Cond. power @ HR=0.81 (target 20-30%) | 45.6% ❌ | 28.2% ✅ |
 
 The decisive difference was the central quantitative target: the skilled agent computed conditional power outside the reference range and disputed the range rather than meeting it, using a calibrated hazard rate (7.93/mo) rather than the raw events-per-month rate (148/28 ≈ 5.3/mo) the benchmark specifies. Both agents missed all four required QC `# REVIEW:` comments, a shared gap, not a skill advantage either way. Root-cause investigation (whether the skill's calibrated rate is actually more correct, or a genuine error) is ongoing. In the earlier Wave 1 baseline, #36 and #40 also scored lower with the skill; #171 was the first such result in the Claude-era reruns, and #173 and #175 later showed similar reversals.
 
@@ -183,7 +183,7 @@ The decisive difference was the central quantitative target: the skilled agent c
 
 | PR | What it fixed | Review | Confirmed by |
 |---|---|---|---|
-| [#152](https://github.com/RConsortium/pharma-skills/pull/152) | `derive_vars_merged_lookup()` enforcement for PARAMCD assignment in admiral-bds: the skill was using the non-lookup variant, silently dropping unmatched records. Three reinforcements to `admiral/admiral-bds/SKILL.md` (Step 3 prose, Common BDS errors, output checklist); +9/−3 | Changes requested by jeffreyad (Jun 8), approved Jun 10, merged Jun 10 | 4 independent re-runs; #149 score improved 94.4% → 98.9% (96.7%–98.9% across three reruns), #147 improved 88.2% → 94.7% |
+| [#152](https://github.com/RConsortium/pharma-skills/pull/152) | `derive_vars_merged_lookup()` enforcement for PARAMCD assignment in admiral-bds: the skill was using the non-lookup variant, silently dropping unmatched records. Three reinforcements to `admiral/admiral-bds/SKILL.md` (Step 3 prose, Common BDS errors, output checklist); +9/−3 | Changes requested by jeffreyad (Jun 8), approved Jun 10, merged Jun 10 | 4 independent re-runs; #149 score improved 94.4% → 98.9% (96.7%-98.9% across three reruns), #147 improved 88.2% → 94.7% |
 | [#187](https://github.com/RConsortium/pharma-skills/pull/187) | PPROTFL derivation in admiral-adsl: guidance existed only as dead commented-out code. Implemented with `derive_vars_merged()` + `filter_add` (an exclusion-flag pattern, distinct from SAFFL's inclusion-flag `derive_var_merged_exist_flag()`), a `stop()` guard separating "DV domain absent" from "DV present with zero major deviations", `mode = "first"` handling, and a `# REVIEW:` note on DVCAT vs DVSCAT; +38/−3 | Changes requested by jeffreyad (Jun 24; SAS XPT 8-character variable-name compliance), approved and merged by elong0527 (Jun 25) | 2 independent reruns against #165; PPROTFL assertion improved Fail → Partial → Pass |
 
 Issue #165 → PR #187: reading the admiral-adsl SKILL.md source directly showed the PPROTFL guidance was never implemented, only a commented-out stub referencing a placeholder variable that was never connected to any real data source. One test-plan item on PR #187 remains open: the `stop()` guard has not been exercised, because the DS/DV domain has been present in pharmaversesdtm in every rerun.
@@ -192,10 +192,10 @@ Issue #165 → PR #187: reading the admiral-adsl SKILL.md source directly showed
 
 | Date (2026) | What happened |
 |---|---|
-| Apr 19-20 | Wave 1 filed: five group-sequential-design benchmarks (#36–40) |
+| Apr 19-20 | Wave 1 filed: five group-sequential-design benchmarks (#36-40) |
 | Jun 6-7 | Ran the admiral-bds / admiral-adae benchmarks on #147, #148 and #149 (issues authored by Jeff Dickinson) |
 | Jun 7-10 | Opened PR #152 from the pattern those runs exposed; merged Jun 10 after review |
-| Jun 16 | Waves 2 and 3 filed: ten benchmarks (#165–169, #171–175) |
+| Jun 16 | Waves 2 and 3 filed: ten benchmarks (#165-169, #171-175) |
 | Jun 24-25 | Opened infra issue #186; opened PR #187 (PPROTFL); merged Jun 25 |
 | Jun 29 | Cross-issue synthesis on the clinical-trial-ipd-sim feedback cluster (#183) |
 | Oct 15 | Latest scored runs on #166, #167 and #172 against the registered `admiral-adrs` skill |
@@ -204,15 +204,15 @@ Issue #165 → PR #187: reading the admiral-adsl SKILL.md source directly showed
 
 ## Cross-project contributions
 
-- **Clinical-trial-ipd-sim feedback (#183):** contributed analytical synthesis on the feedback cluster #179–184 (authored by lengning), identifying a shared root cause across three separate issues, AE onset timing (#182), visit timing (#183), and discontinuation timing, all stemming from the same architectural pattern: the forward simulation evaluates state only at discrete visit timepoints when the underlying clinical process is continuous-time. Proposed a single shared spec pattern (continuous-time event sampling within visit windows) rather than three separate fixes, connecting it to the same discrete-grid-vs-continuous-time tension seen in the ADTTE (#166) and conditional-power (#171) benchmarks above.
-- **Benchmark reruns:** posted scored reruns and follow-up analysis on other contributors' issues (#147–149, #165, #166, #167, #169) as described above.
+- **Clinical-trial-ipd-sim feedback (#183):** contributed analytical synthesis on the feedback cluster #179-184 (authored by lengning), identifying a shared root cause across three separate issues, AE onset timing (#182), visit timing (#183), and discontinuation timing, all stemming from the same architectural pattern: the forward simulation evaluates state only at discrete visit timepoints when the underlying clinical process is continuous-time. Proposed a single shared spec pattern (continuous-time event sampling within visit windows) rather than three separate fixes, connecting it to the same discrete-grid-vs-continuous-time tension seen in the ADTTE (#166) and conditional-power (#171) benchmarks above.
+- **Benchmark reruns:** posted scored reruns and follow-up analysis on other contributors' issues (#147-149, #165, #166, #167, #169) as described above.
 - **YAMAA SDTM/ADaM benchmark (Pilot 7):** volunteer reviewer for the ADaM-side cases (ADSL, ADAE, ADTTE, ADRS), following the same admiral work.
 
 ## Upstream submissions
 
-- Wave 1 (Issues #36–40): filed April 19–20, 2026
-- Wave 2 (Issues #165–169): filed June 16, 2026
-- Wave 3 (Issues #171–175): filed June 16, 2026
+- Wave 1 (Issues #36-40): filed April 19-20, 2026
+- Wave 2 (Issues #165-169): filed June 16, 2026
+- Wave 3 (Issues #171-175): filed June 16, 2026
 
 All filed at [RConsortium/pharma-skills/issues](https://github.com/RConsortium/pharma-skills/issues).
 
