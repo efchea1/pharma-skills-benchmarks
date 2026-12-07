@@ -16,8 +16,6 @@ The [pharma-skills](https://github.com/RConsortium/pharma-skills) project, built
 
 A set of 15 benchmark test cases, filed as GitHub issues to the upstream project, each one targeting a **silent failure mode**. A benchmark earns its place here only if:
 
-A benchmark earns its place here if it satisfies all three criteria:
-
 1. The skill produces output confidently and without error
 2. A non-expert user would accept the output as correct
 3. A statistician would catch that it is wrong
